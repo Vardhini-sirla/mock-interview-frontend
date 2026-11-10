@@ -22,11 +22,11 @@ const LIVEKIT_URL = process.env.LIVEKIT_URL;
 export const revalidate = 0;
 
 export async function POST(req: Request) {
-  // make an exception for the vercel preview environment
-  if (process.env.NODE_ENV !== 'development' && process.env.IS_VERCEL_PREVIEW !== 'true') {
-    throw new Error(
-      'THIS API ROUTE IS INSECURE. DO NOT USE THIS ROUTE IN PRODUCTION WITHOUT AN AUTHENTICATION LAYER.'
-    );
+  // Production only behind the Basic Auth gate in middleware.ts
+  if (process.env.NODE_ENV !== 'development' && !process.env.SITE_PASSWORD) {
+    return new NextResponse('Token endpoint disabled: SITE_PASSWORD not configured', {
+      status: 503,
+    });
   }
 
   try {
