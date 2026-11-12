@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RobotHeadset } from '@/components/brand/robot';
 import { Button } from '@/components/ui/button';
 
 interface WelcomeViewProps {
@@ -72,8 +73,15 @@ export const WelcomeView = ({
   return (
     <div ref={ref} className="flex min-h-svh items-center justify-center px-4">
       <div className="w-full max-w-md space-y-6 text-center">
+        <div className="flex justify-center">
+          <RobotHeadset size={120} />
+        </div>
+
         <div>
-          <h1 className="text-foreground text-2xl font-bold tracking-tight md:text-3xl">
+          <h1
+            className="text-foreground text-2xl font-bold tracking-tight md:text-3xl"
+            style={{ fontFamily: 'var(--font-space-grotesk), sans-serif' }}
+          >
             AI Mock Interview
           </h1>
           <p className="text-muted-foreground mt-2 text-sm leading-relaxed md:text-base">
@@ -104,29 +112,31 @@ export const WelcomeView = ({
 
         <div className="space-y-3">
           {micState === 'idle' && (
-            <Button variant="outline" className="w-full" onClick={startMicTest}>
+            <Button
+              variant="outline"
+              className="w-full border-[#D8CFB8] bg-white/60 hover:bg-white/80"
+              onClick={startMicTest}
+            >
               Test microphone
             </Button>
           )}
 
           {(micState === 'testing' || micState === 'heard') && (
             <div className="space-y-2">
-              <div className="bg-muted h-3 w-full overflow-hidden rounded-full">
+              <div className="h-3 w-full overflow-hidden rounded-full bg-[#EAE2CC]">
                 <div
                   className="bg-primary h-full rounded-full transition-all duration-75"
                   style={{ width: `${Math.min(level * 100 * 3, 100)}%` }}
                 />
               </div>
               {micState === 'heard' && (
-                <p className="text-sm font-medium text-green-600 dark:text-green-400">
-                  We can hear you &#10003;
-                </p>
+                <p className="text-sm font-medium text-green-700">We can hear you &#10003;</p>
               )}
             </div>
           )}
 
           {micState === 'denied' && (
-            <p className="text-sm text-red-600 dark:text-red-400">
+            <p className="text-sm text-red-700">
               Microphone access was denied. Please allow it in your browser settings and try again.
             </p>
           )}
