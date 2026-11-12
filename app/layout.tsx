@@ -53,8 +53,8 @@ export default function RootLayout({ children }: RootLayoutProps) {
       )}
     >
       <head>
-        <title>LiveKit Voice Agent</title>
-        <meta name="description" content="A voice agent built with LiveKit" />
+        <title>AI Mock Interview</title>
+        <meta name="description" content="Practice interviews with a real-time AI interviewer" />
       </head>
       <body className="overflow-x-hidden">
         <ThemeProvider

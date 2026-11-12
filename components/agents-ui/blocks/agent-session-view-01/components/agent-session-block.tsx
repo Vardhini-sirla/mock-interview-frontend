@@ -8,6 +8,8 @@ import {
   AgentControlBar,
   type AgentControlBarControls,
 } from '@/components/agents-ui/agent-control-bar';
+import { LiveCaptions } from '@/components/app/live-captions';
+import { SessionStatus } from '@/components/app/session-status';
 import { cn } from '@/lib/shadcn/utils';
 import { TileLayout } from './tile-view';
 
@@ -207,6 +209,11 @@ export function AgentSessionView_01({
       className={cn('bg-background relative z-10 h-full w-full overflow-hidden', className)}
       {...props}
     >
+      {!isChatOpen && (
+        <div className="pointer-events-none absolute inset-x-0 top-4 z-50">
+          <SessionStatus />
+        </div>
+      )}
       <Fade top className="absolute inset-x-4 top-0 z-10 h-40" />
       {/* transcript */}
       <AnimatePresence>
@@ -238,6 +245,11 @@ export function AgentSessionView_01({
         audioVisualizerGridColumnCount={audioVisualizerGridColumnCount}
         audioVisualizerWaveLineWidth={audioVisualizerWaveLineWidth}
       />
+      {!isChatOpen && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-[150px] z-50 md:bottom-[190px]">
+          <LiveCaptions />
+        </div>
+      )}
       {/* Bottom */}
       <motion.div
         {...BOTTOM_VIEW_MOTION_PROPS}

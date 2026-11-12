@@ -43,7 +43,7 @@ export function ViewController({ isVideoInputSupported }: ViewControllerProps) {
         <MotionWelcomeView
           key="welcome"
           {...VIEW_MOTION_PROPS}
-          startButtonText="Start call"
+          startButtonText="Start interview"
           onStartCall={start}
         />
       )}
@@ -53,11 +53,13 @@ export function ViewController({ isVideoInputSupported }: ViewControllerProps) {
           key="session-view"
           {...VIEW_MOTION_PROPS}
           preConnectMessage={
-            agent.isConnected ? 'Agent is listening, ask it a question' : 'Waiting for agent'
+            agent.isConnected
+              ? 'Your interviewer is ready — say hello'
+              : 'Connecting you to your interviewer…'
           }
           supportsChatInput={true}
           supportsVideoInput={isVideoInputSupported}
-          supportsScreenShare={isVideoInputSupported}
+          supportsScreenShare={false}
           isPreConnectBufferEnabled={true}
           themeMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
           className="fixed inset-0"
