@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, type MotionProps, motion } from 'motion/react';
 import { useAgent, useSessionContext, useSessionMessages } from '@livekit/components-react';
 import { AgentChatTranscript } from '@/components/agents-ui/agent-chat-transcript';
@@ -8,8 +8,14 @@ import {
   AgentControlBar,
   type AgentControlBarControls,
 } from '@/components/agents-ui/agent-control-bar';
+import {
+  type FeedbackResult,
+  type TranscriptEntry,
+  useFeedback,
+} from '@/components/app/feedback-context';
 import { LiveCaptions } from '@/components/app/live-captions';
 import { SessionStatus } from '@/components/app/session-status';
+import { RobotHeadset } from '@/components/brand/robot';
 import { cn } from '@/lib/shadcn/utils';
 import { TileLayout } from './tile-view';
 
@@ -184,7 +190,73 @@ export function AgentSessionView_01({
   const { messages } = useSessionMessages(session);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const { state: agentState } = useAgent();
+  const agent = useAgent();
+  const agentState = agent.state;
+  const feedback = useFeedback();
+
+  const handleFinishAndGetFeedback = useCallback(async () => {
+    if (!session.room) return;
+
+    // Mute local microphone
+    await session.room.localParticipant.setMicrophoneEnabled(false);
+
+    // Set loading
+    feedback.setStatus('loading');
+
+    // Snapshot transcript
+    const transcript: TranscriptEntry[] = messages.map((m) => ({
+      who: m.from?.isLocal ? 'You' : 'Interviewer',
+      text: m.message,
+      timestamp: m.timestamp,
+    }));
+    feedback.setTranscript(transcript);
+
+    // Find the agent worker identity (not the Tavus avatar)
+    const workerIdentity = agent.internal.workerParticipant?.identity;
+    if (!workerIdentity) {
+      feedback.setErrorMessage('Agent worker not found. Please try again.');
+      feedback.setStatus('error');
+      return;
+    }
+
+    try {
+      const response = await session.room.localParticipant.performRpc({
+        destinationIdentity: workerIdentity,
+        method: 'generate_summary',
+        payload: '{}',
+        responseTimeout: 45000,
+      });
+
+      const parsed = JSON.parse(response) as FeedbackResult & { error?: string };
+
+      if (parsed.error) {
+        feedback.setErrorMessage(parsed.error);
+        feedback.setStatus('error');
+        return;
+      }
+
+      feedback.setResult(parsed);
+      feedback.setStatus('ready');
+      session.end();
+    } catch (err) {
+      feedback.setErrorMessage(err instanceof Error ? err.message : 'Failed to generate feedback.');
+      feedback.setStatus('error');
+    }
+  }, [session, messages, agent.internal.workerParticipant, feedback]);
+
+  const handleBackToInterview = useCallback(async () => {
+    if (session.room) {
+      await session.room.localParticipant.setMicrophoneEnabled(true);
+    }
+    feedback.setStatus('idle');
+    feedback.setErrorMessage(null);
+  }, [session, feedback]);
+
+  const handleEndWithoutFeedback = useCallback(() => {
+    feedback.setStatus('idle');
+    feedback.setErrorMessage(null);
+    session.end();
+  }, [session, feedback]);
 
   const controls: AgentControlBarControls = {
     leave: true,
@@ -271,6 +343,16 @@ export function AgentSessionView_01({
           </AnimatePresence>
         )}
         <div className="bg-background relative mx-auto max-w-2xl pb-3 md:pb-12">
+          {/* Finish & get feedback button */}
+          <div className="mb-2 flex justify-center">
+            <button
+              onClick={handleFinishAndGetFeedback}
+              disabled={feedback.status === 'loading'}
+              className="inline-flex h-10 items-center justify-center rounded-full bg-[#1F3D2B] px-5 text-sm font-medium text-[#F4EEDF] transition-colors hover:bg-[#1F3D2B]/90 disabled:opacity-50"
+            >
+              Finish &amp; get feedback
+            </button>
+          </div>
           <AgentControlBar
             variant="livekit"
             controls={controls}
@@ -281,6 +363,59 @@ export function AgentSessionView_01({
           />
         </div>
       </motion.div>
+
+      {/* Feedback loading overlay */}
+      <AnimatePresence>
+        {feedback.status === 'loading' && (
+          <motion.div
+            key="feedback-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-[#F4EEDF]"
+          >
+            <RobotHeadset className="mb-6 animate-pulse" size={100} />
+            <p
+              className="text-xl font-semibold text-[#1F3D2B]"
+              style={{ fontFamily: 'var(--font-space-grotesk, Space Grotesk, sans-serif)' }}
+            >
+              Preparing your feedback…
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Feedback error overlay */}
+      <AnimatePresence>
+        {feedback.status === 'error' && (
+          <motion.div
+            key="feedback-error-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-[#F4EEDF] px-4"
+          >
+            <RobotHeadset className="mb-2" size={80} />
+            <p className="max-w-md text-center text-lg font-semibold text-[#1F3D2B]">
+              {feedback.errorMessage ?? 'Something went wrong.'}
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={handleBackToInterview}
+                className="inline-flex h-10 items-center rounded-full bg-[#1F3D2B] px-5 text-sm font-medium text-[#F4EEDF] transition-colors hover:bg-[#1F3D2B]/90"
+              >
+                Back to interview
+              </button>
+              <button
+                onClick={handleEndWithoutFeedback}
+                className="inline-flex h-10 items-center rounded-full border-2 border-[#1F3D2B] bg-transparent px-5 text-sm font-medium text-[#1F3D2B] transition-colors hover:bg-[#1F3D2B]/5"
+              >
+                End without feedback
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

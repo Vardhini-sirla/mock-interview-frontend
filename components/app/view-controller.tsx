@@ -4,6 +4,8 @@ import { useTheme } from 'next-themes';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAgent, useSessionContext } from '@livekit/components-react';
 import { AgentSessionView_01 } from '@/components/agents-ui/blocks/agent-session-view-01';
+import { useFeedback } from '@/components/app/feedback-context';
+import { FeedbackView } from '@/components/app/feedback-view';
 import { WelcomeView } from '@/components/app/welcome-view';
 
 const MotionWelcomeView = motion.create(WelcomeView);
@@ -35,11 +37,20 @@ export function ViewController({ isVideoInputSupported }: ViewControllerProps) {
   const { isConnected, start } = useSessionContext();
   const agent = useAgent();
   const { resolvedTheme } = useTheme();
+  const { status: feedbackStatus } = useFeedback();
+
+  const showFeedback = feedbackStatus === 'ready' && !isConnected;
 
   return (
     <AnimatePresence mode="wait">
+      {/* Feedback view */}
+      {showFeedback && (
+        <motion.div key="feedback" {...VIEW_MOTION_PROPS} className="fixed inset-0 z-50">
+          <FeedbackView />
+        </motion.div>
+      )}
       {/* Welcome view */}
-      {!isConnected && (
+      {!isConnected && !showFeedback && (
         <MotionWelcomeView
           key="welcome"
           {...VIEW_MOTION_PROPS}
